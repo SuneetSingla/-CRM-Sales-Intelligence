@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline · Sales Intelligence Authentication Center</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel2: #21262d;
+    --line: #30363d;
+    --ink: #f0f6fc;
+    --mut: #8b949e;
+    --dim: #6e7681;
+    --win: #3fb950;
+    --risk: #d29922;
+    --lost: #f85149;
+    --accent: #58a6ff;
+    --accent-hover: #79c0ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-feature-settings: "tnum" 1;
+    min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  
+  /* Header Navigation */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 26px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  header .logo { font-weight: 800; letter-spacing: -.03em; font-size: 19px; }
+  header .logo b { color: var(--win); }
+  header .tag { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+  .spacer { flex: 1; }
+  .user-badge {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel2);
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .user-badge .role-pill {
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 12px;
+    text-transform: uppercase;
+  }
+  .btn-signout {
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--mut);
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .btn-signout:hover { background: var(--panel2); color: var(--ink); border-color: var(--dim); }
+
+  /* Auth Screen Styling */
+  .auth-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 60px);
+    padding: 30px 20px;
+  }
+  .auth-header {
+    text-align: center;
+    max-width: 550px;
+    margin-bottom: 30px;
+  }
+  .auth-header h1 { font-size: 32px; font-weight: 800; margin: 0 0 8px; letter-spacing: -.03em; }
+  .auth-header h1 b { color: var(--win); }
+  .auth-header p { color: var(--mut); font-size: 15px; margin: 0; }
+
+  .portal-selector {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    max-width: 900px;
+    width: 100%;
+    margin-bottom: 24px;
+  }
+  @media(max-width: 768px) { .portal-selector { grid-template-columns: 1fr; } }
+  
+  .portal-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    cursor: pointer;
+    transition: all .2s ease;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .portal-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .portal-card.active { border-color: var(--accent); background: #1c232d; box-shadow: 0 0 0 1px var(--accent); }
+  .portal-card .icon { font-size: 26px; margin-bottom: 12px; }
+  .portal-card h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+  .portal-card p { margin: 0 0 14px; color: var(--mut); font-size: 12px; line-height: 1.4; flex: 1; }
+  .portal-card .demo-cred {
+    font-size: 11px;
+    background: var(--panel2);
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: var(--dim);
+    border: 1px dashed var(--line);
+  }
+  .portal-card .demo-cred b { color: var(--ink); }
+
+  .auth-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px;
+    max-width: 440px;
+    width: 100%;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .auth-form { display: flex; flex-direction: column; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 12px; font-weight: 600; color: var(--mut); text-transform: uppercase; letter-spacing: .05em; }
+  .form-group input {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--ink);
+    font-size: 14px;
+    outline: none;
+    transition: .15s;
+  }
+  .form-group input:focus { border-color: var(--accent); }
+  .btn-submit {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: .15s;
+    margin-top: 6px;
+  }
+  .btn-submit:hover { background: var(--accent-hover); }
+  .auth-error {
+    background: rgba(248, 81, 73, 0.12);
+    border: 1px solid var(--lost);
+    color: var(--lost);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    display: none;
+  }
+
+  /* Main Workspace Layout */
+  main { padding: 24px 26px; max-width: 1280px; margin: 0 auto; }
+  .scope-banner {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--ink);
+    margin-bottom: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .scope-banner span { color: var(--mut); font-size: 12px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 16px 18px; }
+  .card .k { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  .card .v { font-size: 26px; font-weight: 800; margin-top: 8px; }
+  .card .v.win { color: var(--win); } .card .v.risk { color: var(--risk); } .card .v.accent { color: var(--accent); }
+  
+  .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-bottom: 18px; }
+  .grid.thirds { grid-template-columns: 1fr 1fr; }
+  @media(max-width:900px) { .grid, .grid.thirds { grid-template-columns: 1fr; } }
+  
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 18px; }
+  .panel h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+  .panel .sub { color: var(--dim); font-size: 12px; margin-bottom: 14px; }
+  
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 6px; border-bottom: 1px solid var(--panel2); }
+  td.r, th.r { text-align: right; }
+  
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: var(--panel2); color: var(--mut); display: inline-block; }
+  .pill.win { background: rgba(63,185,80,.15); color: var(--win); }
+  .pill.risk { background: rgba(210,153,34,.15); color: var(--risk); }
+  .pill.lost { background: rgba(248,81,73,.15); color: var(--lost); }
+  
+  .bar { height: 6px; border-radius: 3px; background: var(--win); display: inline-block; vertical-align: middle; }
+  .rk { color: var(--win); font-weight: 800; width: 26px; display: inline-block; }
+  canvas { max-height: 230px; }
+
+  /* Rep Interactive Controls */
+  .btn-action {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    cursor: pointer;
+    margin-left: 4px;
+    transition: .15s;
+  }
+  .btn-action:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-action.win:hover { border-color: var(--win); color: var(--win); }
+  .btn-action.lost:hover { border-color: var(--lost); color: var(--lost); }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Header (Visible when logged in) -->
+<header id="mainHeader" class="hidden">
+  <div class="logo">Pipe<b>line</b></div>
+  <div class="tag" id="portalTitle">Sales Intelligence</div>
+  <div class="spacer"></div>
+  <div class="user-badge" id="userBadge">
+    <span id="userName">User Name</span>
+    <span class="role-pill" id="userRole">Role</span>
+  </div>
+  <button class="btn-signout" onclick="signOut()">Sign Out</button>
+</header>
+
+<!-- Authentication Center Screen -->
+<div class="auth-wrapper" id="authScreen">
+  <div class="auth-header">
+    <h1>Pipe<b>line</b> Authentication Center</h1>
+    <p>Select your authorized portal persona or sign in directly with your CRM credentials.</p>
+  </div>
+
+  <div class="portal-selector">
+    <div class="portal-card active" onclick="selectPortal('analyst', 'analyst@crm.io')">
+      <div class="icon">📊</div>
+      <h3>Analyst Portal</h3>
+      <p>Full enterprise intelligence dashboard across all sales reps, regions, channels, and pipelines.</p>
+      <div class="demo-cred">Demo: <b>analyst@crm.io</b></div>
+    </div>
+
+    <div class="portal-card" onclick="selectPortal('manager', 'manager1@crm.io')">
+      <div class="icon">📈</div>
+      <h3>Manager Portal</h3>
+      <p>Team performance metrics, sales rep leaderboards, stale deal risk alerts, and pipeline health.</p>
+      <div class="demo-cred">Demo: <b>manager1@crm.io</b></div>
+    </div>
+
+    <div class="portal-card" onclick="selectPortal('rep', 'rep1@crm.io')">
+      <div class="icon">💼</div>
+      <h3>Representative Workspace</h3>
+      <p>Operational CRM workspace with assigned leads, open deals, active customers, and touchpoint logging.</p>
+      <div class="demo-cred">Demo: <b>rep1@crm.io</b></div>
+    </div>
+  </div>
+
+  <div class="auth-card">
+    <form class="auth-form" onsubmit="handleLogin(event)">
+      <div class="auth-error" id="authError">Invalid email or password.</div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="authEmail" value="analyst@crm.io" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="authPassword" value="demo1234" required>
+      </div>
+      <button type="submit" class="btn-submit" id="authBtn">Authenticate & Sign In</button>
+    </form>
+  </div>
+</div>
+
+<!-- Main Workspace -->
+<main id="workspaceScreen" class="hidden">
+  <div class="scope-banner">
+    <div id="scopeMessage">Scope: Full Read Access</div>
+    <span id="scopeSub">Row-Level Authorization Enforced</span>
+  </div>
+
+  <!-- KPI Summary Row -->
+  <div class="cards" id="kpiCards"></div>
+
+  <!-- Analyst Portal View -->
+  <div id="analystView" class="hidden">
+    <div class="grid">
+      <div class="panel">
+        <h3>Org-Wide Revenue Trend</h3>
+        <div class="sub">Closed-won revenue aggregated by month</div>
+        <canvas id="revChart"></canvas>
+      </div>
+      <div class="panel">
+        <h3>Sales Funnel Conversion</h3>
+        <div class="sub">Lead counts by stage — identification of drop-offs</div>
+        <canvas id="funnelChart"></canvas>
+      </div>
+    </div>
+
+    <div class="grid thirds">
+      <div class="panel">
+        <h3>Lead Source ROI & Performance</h3>
+        <div class="sub">Conversion rate by channel</div>
+        <table id="srcTable"><thead><tr><th>Source</th><th class="r">Leads</th><th class="r">Won</th><th class="r">Conv.</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
+        <h3>Sales Rep Leaderboard</h3>
+        <div class="sub">Ranked by revenue generation</div>
+        <table id="repTable"><thead><tr><th>#</th><th>Rep</th><th class="r">Revenue</th><th class="r">Win %</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div class="grid thirds">
+      <div class="panel">
+        <h3>Stale Pipeline (>60 Days)</h3>
+        <div class="sub">At-risk revenue requiring manager intervention</div>
+        <table id="staleTable"><thead><tr><th>Customer</th><th>Rep</th><th class="r">Amount</th><th class="r">Age</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
+        <h3>Revenue by Industry Segment</h3>
+        <div class="sub">Market segment valuation breakdown</div>
+        <table id="indTable"><thead><tr><th>Industry</th><th class="r">Revenue</th><th class="r">Avg deal</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manager Portal View -->
+  <div id="managerView" class="hidden">
+    <div class="grid">
+      <div class="panel">
+        <h3>Team Rep Leaderboard</h3>
+        <div class="sub">Rankings and revenue metrics for direct reports</div>
+        <table id="mgrRepTable"><thead><tr><th>#</th><th>Rep Name</th><th class="r">Closed Revenue</th><th class="r">Win Rate</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
+        <h3>Stale Deals Requiring Action</h3>
+        <div class="sub">Open opportunities stalled > 60 days</div>
+        <table id="mgrStaleTable"><thead><tr><th>Customer</th><th>Assigned Rep</th><th class="r">Deal Size</th><th class="r">Age</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div class="grid thirds">
+      <div class="panel">
+        <h3>Monthly Team Revenue</h3>
+        <div class="sub">Closed-won revenue trend over time</div>
+        <canvas id="mgrRevChart"></canvas>
+      </div>
+      <div class="panel">
+        <h3>Industry Valuation</h3>
+        <div class="sub">Revenue concentration by sector</div>
+        <table id="mgrIndTable"><thead><tr><th>Industry</th><th class="r">Total Revenue</th><th class="r">Avg Deal</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Representative Workspace View -->
+  <div id="repView" class="hidden">
+    <div class="grid">
+      <div class="panel">
+        <h3>My Open Opportunities</h3>
+        <div class="sub">Your active sales pipeline — manage stages directly</div>
+        <table id="repOppsTable">
+          <thead><tr><th>ID</th><th>Customer ID</th><th class="r">Amount</th><th>Stage</th><th class="r">Actions</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h3>My Assigned Leads</h3>
+        <div class="sub">Leads in your pipeline queue</div>
+        <table id="repLeadsTable">
+          <thead><tr><th>ID</th><th>Customer ID</th><th>Status</th><th class="r">Actions</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid thirds">
+      <div class="panel">
+        <h3>My Active Accounts</h3>
+        <div class="sub">Customers assigned under your ownership</div>
+        <table id="repCustTable">
+          <thead><tr><th>ID</th><th>Customer Name</th><th>Industry</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h3>My Logged Activities</h3>
+        <div class="sub">Recent sales touchpoints (calls, meetings, emails)</div>
+        <table id="repActTable">
+          <thead><tr><th>Date</th><th>Type</th><th>Customer ID</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const API = "http://127.0.0.1:8000";
+let charts = {};
+let currentSession = null;
+
+const money = n => "$" + Math.round(n || 0).toLocaleString();
+
+function selectPortal(role, email) {
+  document.querySelectorAll('.portal-card').forEach(card => card.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('authEmail').value = email;
+  document.getElementById('authPassword').value = "demo1234";
+  document.getElementById('authError').style.display = "none";
+}
+
+async function loginRequest(email, password) {
+  const body = new URLSearchParams({ username: email, password: password });
+  const r = await fetch(API + "/auth/login", { method: "POST", body });
+  if (!r.ok) throw new Error("Authentication failed");
+  return r.json();
+}
+
+async function apiGet(token, path) {
+  const r = await fetch(API + path, { headers: { Authorization: "Bearer " + token } });
+  return { ok: r.ok, status: r.status, data: r.ok ? await r.json() : null };
+}
+
+async function apiPatch(token, path) {
+  const r = await fetch(API + path, { method: "PATCH", headers: { Authorization: "Bearer " + token } });
+  return r.ok;
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('authEmail').value;
+  const password = document.getElementById('authPassword').value;
+  const errorEl = document.getElementById('authError');
+  const btnEl = document.getElementById('authBtn');
+
+  errorEl.style.display = "none";
+  btnEl.disabled = true;
+  btnEl.textContent = "Verifying Credentials...";
+
+  try {
+    const session = await loginRequest(email, password);
+    currentSession = session;
+    currentSession.email = email;
+    renderWorkspace(session);
+  } catch (err) {
+    errorEl.style.display = "block";
+    errorEl.textContent = "Invalid credentials. Please verify your login details.";
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = "Authenticate & Sign In";
+  }
+}
+
+function signOut() {
+  currentSession = null;
+  document.getElementById('mainHeader').classList.add('hidden');
+  document.getElementById('workspaceScreen').classList.add('hidden');
+  document.getElementById('authScreen').classList.remove('hidden');
+}
+
+async function renderWorkspace(session) {
+  const t = session.access_token;
+  const role = session.role;
+
+  // Show Header & Workspace
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('mainHeader').classList.remove('hidden');
+  document.getElementById('workspaceScreen').classList.remove('hidden');
+
+  // Header Details
+  document.getElementById('userName').textContent = session.full_name;
+  document.getElementById('userRole').textContent = role.toUpperCase();
+  document.getElementById('portalTitle').textContent = ({
+    analyst: "Analyst Portal",
+    manager: "Manager Portal",
+    rep: "Representative Workspace"
+  })[role] || "Sales Intelligence";
+
+  // Hide view containers
+  document.getElementById('analystView').classList.add('hidden');
+  document.getElementById('managerView').classList.add('hidden');
+  document.getElementById('repView').classList.add('hidden');
+
+  // Scope Banner
+  const scopeMsg = document.getElementById('scopeMessage');
+  if (role === "analyst") {
+    scopeMsg.textContent = "Scope: Organisation-Wide — Full read access across all sales reps, teams, and regions.";
+    document.getElementById('analystView').classList.remove('hidden');
+    await loadAnalystDashboard(t);
+  } else if (role === "manager") {
+    scopeMsg.textContent = "Scope: Manager View — Team-level performance analytics and pipeline risk tracking.";
+    document.getElementById('managerView').classList.remove('hidden');
+    await loadManagerDashboard(t);
+  } else if (role === "rep") {
+    scopeMsg.textContent = "Scope: Representative Workspace — Scoped exclusively to your owned accounts, leads, and deals.";
+    document.getElementById('repView').classList.remove('hidden');
+    await loadRepWorkspace(t);
+  }
+}
+
+async function loadAnalystDashboard(t) {
+  const [kpi, rev, fun, src, rep, stale, ind] = await Promise.all([
+    apiGet(t, "/analytics/kpis"), apiGet(t, "/analytics/revenue-by-month"),
+    apiGet(t, "/analytics/funnel"), apiGet(t, "/analytics/lead-sources"),
+    apiGet(t, "/analytics/rep-leaderboard"), apiGet(t, "/analytics/stale-deals"),
+    apiGet(t, "/analytics/industry-value")
+  ]);
+
+  const k = kpi.data;
+  document.getElementById("kpiCards").innerHTML = [
+    ["Closed Revenue", money(k.revenue), "win"],
+    ["Open Pipeline", money(k.open_pipeline), "accent"],
+    ["Win Rate", k.win_rate + "%", ""],
+    ["Avg Deal Size", money(k.avg_deal_size), ""],
+    ["Deals Won", k.deals_won, "win"],
+    ["New Leads", k.new_leads, ""]
+  ].map(([kk, v, c]) => `<div class="card"><div class="k">${kk}</div><div class="v ${c} num">${v}</div></div>`).join("");
+
+  // Revenue chart
+  charts.rev?.destroy();
+  charts.rev = new Chart(document.getElementById('revChart'), {
+    type: 'line',
+    data: {
+      labels: rev.data.map(r => r.month),
+      datasets: [{ data: rev.data.map(r => r.revenue), borderColor: "#3fb950", backgroundColor: "rgba(63,185,80,.12)", fill: true, tension: .35 }]
+    },
+    options: chartOpts()
+  });
+
+  // Funnel chart
+  charts.fun?.destroy();
+  charts.fun = new Chart(document.getElementById('funnelChart'), {
+    type: 'bar',
+    data: {
+      labels: fun.data.map(f => f.stage),
+      datasets: [{ data: fun.data.map(f => f.count), backgroundColor: fun.data.map(f => f.stage === "lost" ? "#f85149" : f.stage === "won" ? "#3fb950" : "#58a6ff") }]
+    },
+    options: chartOpts()
+  });
+
+  // Tables
+  const maxConv = Math.max(...src.data.map(s => s.conversion_pct));
+  document.querySelector("#srcTable tbody").innerHTML = src.data.map(s => `<tr>
+    <td>${s.source} <span class="bar" style="width:${s.conversion_pct / maxConv * 46}px"></span></td>
+    <td class="r num">${s.total_leads}</td><td class="r num">${s.won}</td>
+    <td class="r num" style="color:var(--win)">${s.conversion_pct}%</td></tr>`).join("");
+
+  document.querySelector("#repTable tbody").innerHTML = rep.data.map(r => `<tr>
+    <td><span class="rk">${r.rank}</span></td><td>${r.full_name}</td>
+    <td class="r num">${money(r.revenue)}</td><td class="r num">${r.win_rate}%</td></tr>`).join("");
+
+  document.querySelector("#staleTable tbody").innerHTML = stale.data.slice(0, 8).map(s => `<tr>
+    <td>${s.customer}</td><td>${s.rep}</td>
+    <td class="r num">${money(s.amount)}</td>
+    <td class="r num" style="color:var(--risk)">${s.age_days}d</td></tr>`).join("");
+
+  document.querySelector("#indTable tbody").innerHTML = ind.data.map(i => `<tr>
+    <td>${i.industry}</td><td class="r num">${money(i.revenue)}</td>
+    <td class="r num">${money(i.avg_deal)}</td></tr>`).join("");
+}
+
+async function loadManagerDashboard(t) {
+  const [kpi, rev, rep, stale, ind] = await Promise.all([
+    apiGet(t, "/analytics/kpis"), apiGet(t, "/analytics/revenue-by-month"),
+    apiGet(t, "/analytics/rep-leaderboard"), apiGet(t, "/analytics/stale-deals"),
+    apiGet(t, "/analytics/industry-value")
+  ]);
+
+  const k = kpi.data;
+  document.getElementById("kpiCards").innerHTML = [
+    ["Team Revenue", money(k.revenue), "win"],
+    ["Active Pipeline", money(k.open_pipeline), "accent"],
+    ["Win Rate", k.win_rate + "%", ""],
+    ["Stale Deals (>60d)", k.stale_deals_count, "risk"],
+    ["Active Reps", k.active_reps, ""]
+  ].map(([kk, v, c]) => `<div class="card"><div class="k">${kk}</div><div class="v ${c} num">${v}</div></div>`).join("");
+
+  // Leaderboard
+  document.querySelector("#mgrRepTable tbody").innerHTML = rep.data.map(r => `<tr>
+    <td><span class="rk">${r.rank}</span></td><td>${r.full_name}</td>
+    <td class="r num">${money(r.revenue)}</td><td class="r num">${r.win_rate}%</td></tr>`).join("");
+
+  // Stale deals
+  document.querySelector("#mgrStaleTable tbody").innerHTML = stale.data.map(s => `<tr>
+    <td>${s.customer}</td><td>${s.rep}</td>
+    <td class="r num">${money(s.amount)}</td>
+    <td class="r num" style="color:var(--risk)">${s.age_days}d</td></tr>`).join("");
+
+  // Chart
+  charts.mgrRev?.destroy();
+  charts.mgrRev = new Chart(document.getElementById('mgrRevChart'), {
+    type: 'line',
+    data: {
+      labels: rev.data.map(r => r.month),
+      datasets: [{ data: rev.data.map(r => r.revenue), borderColor: "#58a6ff", backgroundColor: "rgba(88,166,255,.12)", fill: true, tension: .35 }]
+    },
+    options: chartOpts()
+  });
+
+  document.querySelector("#mgrIndTable tbody").innerHTML = ind.data.map(i => `<tr>
+    <td>${i.industry}</td><td class="r num">${money(i.revenue)}</td>
+    <td class="r num">${money(i.avg_deal)}</td></tr>`).join("");
+}
+
+async function loadRepWorkspace(t) {
+  const [opps, leads, custs, acts] = await Promise.all([
+    apiGet(t, "/opportunities?limit=50"),
+    apiGet(t, "/leads?limit=50"),
+    apiGet(t, "/customers?limit=50"),
+    apiGet(t, "/activities?limit=50")
+  ]);
+
+  const oList = opps.data || [];
+  const lList = leads.data || [];
+  const cList = custs.data || [];
+  const aList = acts.data || [];
+
+  const wonTotal = oList.filter(o => o.stage === "won").reduce((sum, o) => sum + o.amount, 0);
+  const activeOpps = oList.filter(o => o.stage !== "won" && o.stage !== "lost").length;
+
+  document.getElementById("kpiCards").innerHTML = [
+    ["My Won Value", money(wonTotal), "win"],
+    ["My Active Deals", activeOpps, "accent"],
+    ["Assigned Leads", lList.length, ""],
+    ["Active Accounts", cList.length, ""],
+    ["Logged Touchpoints", aList.length, ""]
+  ].map(([kk, v, c]) => `<div class="card"><div class="k">${kk}</div><div class="v ${c} num">${v}</div></div>`).join("");
+
+  // Opportunities Table
+  renderRepOpps(t, oList);
+
+  // Leads Table
+  renderRepLeads(t, lList);
+
+  // Customers Table
+  document.querySelector("#repCustTable tbody").innerHTML = cList.map(c => `<tr>
+    <td>#${c.id}</td><td><b>${c.name}</b></td><td>${c.industry || "General"}</td></tr>`).join("");
+
+  // Activities Table
+  document.querySelector("#repActTable tbody").innerHTML = aList.map(a => `<tr>
+    <td>${(a.occurred_at || '').substring(0,10)}</td>
+    <td><span class="pill">${a.type}</span></td>
+    <td>Customer #${a.customer_id}</td></tr>`).join("");
+}
+
+function renderRepOpps(t, list) {
+  document.querySelector("#repOppsTable tbody").innerHTML = list.map(o => {
+    const stagePill = o.stage === "won" ? "win" : o.stage === "lost" ? "lost" : "risk";
+    return `<tr>
+      <td>#${o.id}</td>
+      <td>Customer #${o.customer_id}</td>
+      <td class="r num">${money(o.amount)}</td>
+      <td><span class="pill ${stagePill}">${o.stage}</span></td>
+      <td class="r">
+        ${o.stage !== 'won' ? `<button class="btn-action win" onclick="updateOpp('${t}', ${o.id}, 'won')">Mark Won</button>` : ''}
+        ${o.stage !== 'lost' ? `<button class="btn-action lost" onclick="updateOpp('${t}', ${o.id}, 'lost')">Mark Lost</button>` : ''}
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function renderRepLeads(t, list) {
+  document.querySelector("#repLeadsTable tbody").innerHTML = list.map(l => `<tr>
+    <td>#${l.id}</td>
+    <td>Customer #${l.customer_id}</td>
+    <td><span class="pill">${l.status}</span></td>
+    <td class="r">
+      ${l.status !== 'qualified' ? `<button class="btn-action win" onclick="updateLead('${t}', ${l.id}, 'qualified')">Qualify</button>` : ''}
+      ${l.status !== 'disqualified' ? `<button class="btn-action lost" onclick="updateLead('${t}', ${l.id}, 'disqualified')">Disqualify</button>` : ''}
+    </td>
+  </tr>`).join("");
+}
+
+async function updateOpp(t, id, stage) {
+  const ok = await apiPatch(t, `/opportunities/${id}?stage=${stage}`);
+  if (ok) loadRepWorkspace(t);
+}
+
+async function updateLead(t, id, status) {
+  const ok = await apiPatch(t, `/leads/${id}?status=${status}`);
+  if (ok) loadRepWorkspace(t);
+}
+
+function chartOpts() {
+  return {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: "#8b949e" }, grid: { color: "#30363d" } },
+      y: { ticks: { color: "#8b949e" }, grid: { color: "#30363d" } }
+    }
+  };
+}
+</script>
+</body>
+</html>

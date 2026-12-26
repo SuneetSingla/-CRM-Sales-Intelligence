@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+pydantic
+bcrypt
+python-jose[cryptography]
+python-multipart
+pytest
+httpx
